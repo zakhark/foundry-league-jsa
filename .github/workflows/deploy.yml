@@ -58,7 +58,7 @@ jobs:
       - name: Black Bear TV stream links (best effort)
         run: npm run blackbear || echo "Black Bear TV links failed; building without them"
         env:
-          BLACKBEAR_API_KEY: ${{ secrets.BLACKBEAR_API_KEY }}
+          BLACKBEAR_CHANNEL_KEY: ${{ secrets.BLACKBEAR_CHANNEL_KEY }}
       - name: Find new game videos (best effort)
         run: npm run videos || echo "Video search failed; using saved game-videos.json"
         env:
