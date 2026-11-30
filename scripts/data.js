@@ -716,8 +716,10 @@ function build(d) {
       g.homeGoals = realGoals(g, 'home');
       g.awayGoals = realGoals(g, 'away');
       // The sheet often gets the final score before the goals are entered.
-      g.goalsIncomplete = !g.fromRink && (goals(g.home) !== g.homeGoals || goals(g.away) !== g.awayGoals);
-      if (g.goalsIncomplete) {
+      const mismatch = goals(g.home) !== g.homeGoals || goals(g.away) !== g.awayGoals;
+      // Rink scores have no sheet goals yet: periods come from the rink, when it gave them.
+      g.goalsIncomplete = g.fromRink ? !g.rinkPeriods?.length : mismatch;
+      if (!g.fromRink && mismatch) {
         warn(`Game #${g.num}: score ${g.homeGoals}-${g.awayGoals} (excl. shootout) but goal events add up to ${goals(g.home)}-${goals(g.away)}`);
       }
     }
