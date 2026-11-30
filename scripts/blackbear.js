@@ -8,9 +8,11 @@
 // build. Black Bear TV keeps games for about 30 days, so this list is the
 // source of truth: a game that's gone from it gets no link.
 //
-// The API key is the one blackbearsports.tv's own pages use. It's kept out of
-// the code, like the sheet ID: BLACKBEAR_API_KEY in .env locally, and the
-// BLACKBEAR_API_KEY repository secret in GitHub Actions.
+// It gets an API key the way blackbearsports.tv's own pages do: it sends the
+// site's channel key to /api/get_api_key, which hands out a fresh key each time
+// (a fixed key stopped working on 2026-11-28). The channel key is kept out of
+// the code, like the sheet ID: BLACKBEAR_CHANNEL_KEY in .env locally, and the
+// BLACKBEAR_CHANNEL_KEY repository secret in GitHub Actions.
 //
 // Best effort: with no key, or if the API fails, it saves an empty list and
 // exits normally, so the site builds without Black Bear TV links.
@@ -21,6 +23,22 @@ const { load } = require('./data');
 const { norm } = require('./game-center');
 
 const BB = config.blackbear;
+// Each request gives up after this, so a slow API can't hold up the build.
+const TIMEOUT_MS = 10000;
+
+// A fresh API key for this run, from the site's channel key.
+async function getApiKey(channelKey, timeoutMs = TIMEOUT_MS) {
+  const res = await fetch(`${BB.api}/api/get_api_key`, {
+    method: 'POST',
+    signal: AbortSignal.timeout(timeoutMs),
+    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ channel_key: channelKey }),
+  });
+  if (!res.ok) throw new Error(`API key request: HTTP ${res.status}`);
+  const key = (await res.json()).data?.api_key;
+  if (!key) throw new Error('API key request: no key in the reply');
+  return key;
+}
 
 // Every event at one rink, page by page: [{ id, name: "Away @ Home", event_utc_ts }, ...]
 async function fetchEvents(key, location) {
@@ -29,8 +47,8 @@ async function fetchEvents(key, location) {
     const q = new URLSearchParams({ limit: 100, offset, sort_direction: 'desc', location, recursively_categories: 1, api_key: key });
     q.append('categories[]', BB.category);
     for (const s of ['finished', 'live']) q.append('stream_status[]', s);
-    const res = await fetch(`${BB.api}/api/events?${q}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const res = await fetch(`${BB.api}/api/events?${q}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!res.ok) throw new Error(`events request: HTTP ${res.status}`);
     const { data, meta } = await res.json();
     events.push(...data);
     if (!data.length || events.length >= meta.total) return events;
@@ -44,11 +62,12 @@ async function main() {
     fs.mkdirSync(path.dirname(BB.file), { recursive: true });
     fs.writeFileSync(BB.file, `${JSON.stringify(result, null, 2)}\n`);
   };
-  const key = process.env.BLACKBEAR_API_KEY;
-  if (!key) {
-    console.log('No BLACKBEAR_API_KEY set; skipping Black Bear TV links.');
+  const channelKey = process.env.BLACKBEAR_CHANNEL_KEY;
+  if (!channelKey) {
+    console.log('No BLACKBEAR_CHANNEL_KEY set; skipping Black Bear TV links.');
     return save();
   }
+  const key = await getApiKey(channelKey);
 
   const events = [];
   for (const location of BB.locations) events.push(...(await fetchEvents(key, location)));
@@ -65,8 +84,12 @@ async function main() {
   console.log(`${events.length} event(s) on Black Bear TV; ${Object.keys(result.games).length} of them are our games. Saved to ${BB.file}.`);
 }
 
-main().catch((e) => {
-  // Never stop the build over this, but don't leave an old list behind either.
-  fs.rmSync(BB.file, { force: true });
-  console.warn(`Black Bear TV links skipped: ${e.message}`);
-});
+if (require.main === module) {
+  main().catch((e) => {
+    // Never stop the build over this, but don't leave an old list behind either.
+    fs.rmSync(BB.file, { force: true });
+    console.warn(`Black Bear TV links skipped: ${e.message}`);
+  });
+}
+
+module.exports = { getApiKey };
