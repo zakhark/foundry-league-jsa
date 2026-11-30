@@ -715,7 +715,9 @@ function build(d) {
       const goals = (t) => g.events.filter((e) => e.team === t && e.type === 'Goal').reduce((n, e) => n + e.qty, 0);
       g.homeGoals = realGoals(g, 'home');
       g.awayGoals = realGoals(g, 'away');
-      if (!g.fromRink && (goals(g.home) !== g.homeGoals || goals(g.away) !== g.awayGoals)) {
+      // The sheet often gets the final score before the goals are entered.
+      g.goalsIncomplete = !g.fromRink && (goals(g.home) !== g.homeGoals || goals(g.away) !== g.awayGoals);
+      if (g.goalsIncomplete) {
         warn(`Game #${g.num}: score ${g.homeGoals}-${g.awayGoals} (excl. shootout) but goal events add up to ${goals(g.home)}-${goals(g.away)}`);
       }
     }
