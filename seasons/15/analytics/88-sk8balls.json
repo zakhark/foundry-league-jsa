@@ -1,0 +1,110 @@
+{
+  "schema": "analytics-v1",
+  "game": {
+    "num": 88,
+    "ttsGameId": 88336,
+    "blackbearId": 110421,
+    "date": "2026-11-29",
+    "away": "Sk8Balls",
+    "home": "Clockwork Orange",
+    "youtubeUrl": "https://www.youtube.com/watch?v=aw0JAgrb7YM"
+  },
+  "submittedBy": {
+    "team": "Sk8Balls"
+  },
+  "goals": [
+    {
+      "period": 1,
+      "team": "Sk8Balls",
+      "score": "0-1",
+      "videoTime": 949,
+      "scorer": {
+        "name": "Brian Kornfield",
+        "jersey": "88"
+      },
+      "assist1": null,
+      "assist2": null,
+      "shot": {
+        "x": 77.5,
+        "y": 12.8
+      },
+      "pass": null,
+      "verified": true
+    },
+    {
+      "period": 1,
+      "team": "Clockwork Orange",
+      "score": "1-1",
+      "videoTime": 1246,
+      "scorer": {
+        "name": "Robert Gerard",
+        "jersey": "88"
+      },
+      "assist1": null,
+      "assist2": null,
+      "shot": {
+        "x": 62.4,
+        "y": 7.5
+      },
+      "pass": null,
+      "verified": true
+    },
+    {
+      "period": 2,
+      "team": "Sk8Balls",
+      "score": "2-1",
+      "videoTime": 2049,
+      "scorer": {
+        "name": "Jeff Dabb",
+        "jersey": "54"
+      },
+      "assist1": null,
+      "assist2": null,
+      "shot": {
+        "x": 7.8,
+        "y": 40.3
+      },
+      "pass": null,
+      "verified": true
+    },
+    {
+      "period": 2,
+      "team": "Clockwork Orange",
+      "score": "2-2",
+      "videoTime": 2286,
+      "scorer": {
+        "name": "Ryan Avena",
+        "jersey": "16"
+      },
+      "assist1": null,
+      "assist2": null,
+      "shot": {
+        "x": 87.5,
+        "y": -2
+      },
+      "pass": null,
+      "verified": true
+    },
+    {
+      "period": 3,
+      "team": "Sk8Balls",
+      "score": "2-3",
+      "videoTime": 3085,
+      "scorer": {
+        "name": "Brian Kornfield",
+        "jersey": "88"
+      },
+      "assist1": null,
+      "assist2": null,
+      "shot": {
+        "x": 85.1,
+        "y": 3.2
+      },
+      "pass": {
+        "x": 89.4,
+        "y": -5.8
+      },
+      "verified": true
+    }
+  ]
+}
