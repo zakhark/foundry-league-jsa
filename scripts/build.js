@@ -598,7 +598,7 @@ ${linkOnly.length || g.gameCenter || g.blackbear ? `<div class="videos">${linkOn
     const pens = evRows('pen');
     const evCols = [{ label: 'Per', cls: 'num' }, { label: 'Team' }, { label: '#', cls: 'num' }, { label: 'Player' }, { label: '' }];
     body += `
-<h2>Scoring by period</h2>${periodTable()}
+<h2>Scoring by period</h2>${g.goalsIncomplete ? '<p class="muted">Period scoring will show up once the league sheet has the goals.</p>' : periodTable()}
 ${goalMap(g, r)}
 <div class="grid-2">
 <section><h2>Goals</h2>${goals.length ? table(evCols, goals) : `<p class="muted">${g.fromRink ? 'Scorers will show up once the league sheet is updated.' : 'No goal details recorded.'}</p>`}</section>
