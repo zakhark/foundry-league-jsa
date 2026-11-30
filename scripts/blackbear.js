@@ -23,11 +23,14 @@ const { load } = require('./data');
 const { norm } = require('./game-center');
 
 const BB = config.blackbear;
+// Each request gives up after this, so a slow API can't hold up the build.
+const TIMEOUT_MS = 10000;
 
 // A fresh API key for this run, from the site's channel key.
-async function getApiKey(channelKey) {
+async function getApiKey(channelKey, timeoutMs = TIMEOUT_MS) {
   const res = await fetch(`${BB.api}/api/get_api_key`, {
     method: 'POST',
+    signal: AbortSignal.timeout(timeoutMs),
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ channel_key: channelKey }),
   });
@@ -44,7 +47,7 @@ async function fetchEvents(key, location) {
     const q = new URLSearchParams({ limit: 100, offset, sort_direction: 'desc', location, recursively_categories: 1, api_key: key });
     q.append('categories[]', BB.category);
     for (const s of ['finished', 'live']) q.append('stream_status[]', s);
-    const res = await fetch(`${BB.api}/api/events?${q}`);
+    const res = await fetch(`${BB.api}/api/events?${q}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!res.ok) throw new Error(`events request: HTTP ${res.status}`);
     const { data, meta } = await res.json();
     events.push(...data);
@@ -81,8 +84,12 @@ async function main() {
   console.log(`${events.length} event(s) on Black Bear TV; ${Object.keys(result.games).length} of them are our games. Saved to ${BB.file}.`);
 }
 
-main().catch((e) => {
-  // Never stop the build over this, but don't leave an old list behind either.
-  fs.rmSync(BB.file, { force: true });
-  console.warn(`Black Bear TV links skipped: ${e.message}`);
-});
+if (require.main === module) {
+  main().catch((e) => {
+    // Never stop the build over this, but don't leave an old list behind either.
+    fs.rmSync(BB.file, { force: true });
+    console.warn(`Black Bear TV links skipped: ${e.message}`);
+  });
+}
+
+module.exports = { getApiKey };
