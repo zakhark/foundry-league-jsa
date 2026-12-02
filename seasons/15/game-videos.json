@@ -1208,5 +1208,135 @@
       ]
     }
   ],
+  "78": [
+    {
+      "team": "Sk8Balls",
+      "url": "https://www.youtube.com/watch?v=d3jCy1xt2vg",
+      "title": "2026.11.20 Sk8Balls vs Green Goombas (F)",
+      "moments": [
+        {
+          "t": 0,
+          "label": "Game Start"
+        },
+        {
+          "t": 825,
+          "label": "Goal - Sk8Balls (1-0) - Corrigan Lewis"
+        },
+        {
+          "t": 891,
+          "label": "Goal - Sk8Balls (2-0) - Jerry Petrolito"
+        },
+        {
+          "t": 1251,
+          "label": "Goal - Sk8Balls (3-0) - Brian Kornfield"
+        },
+        {
+          "t": 3225,
+          "label": "Goal - Green Goombas (F) (3-1) - Renee Fulcher"
+        }
+      ]
+    }
+  ],
+  "80": [
+    {
+      "team": "UnDucks",
+      "url": "https://www.youtube.com/watch?v=UxYhyIblnfQ",
+      "title": "UnDucks vs Reapers (11/20/26)",
+      "moments": [
+        {
+          "t": 0,
+          "label": "1st Period"
+        },
+        {
+          "t": 1283,
+          "label": "2nd Period"
+        },
+        {
+          "t": 2602,
+          "label": "3rd Period"
+        }
+      ]
+    }
+  ],
+  "81": [
+    {
+      "team": "Kodiaks",
+      "url": "https://www.youtube.com/watch?v=Nu6A9DcJlik",
+      "title": "Kodiaks Vrs Kraken Cold Ones 11/22/2026"
+    }
+  ],
+  "82": [
+    {
+      "team": "Clockwork Orange",
+      "url": "https://www.youtube.com/watch?v=JBGs48wB7gU",
+      "title": "Clockwork Orange vs Goombas 11/22/26"
+    }
+  ],
+  "83": [
+    {
+      "team": "UnDucks",
+      "url": "https://www.youtube.com/watch?v=ClIcjXpTcgM",
+      "title": "UnDucks vs Flamingos (11/23/26)",
+      "moments": [
+        {
+          "t": 0,
+          "label": "1st Period"
+        },
+        {
+          "t": 1454,
+          "label": "2nd Period"
+        },
+        {
+          "t": 2807,
+          "label": "3rd Period"
+        }
+      ]
+    }
+  ],
+  "84": [
+    {
+      "team": "Kodiaks",
+      "url": "https://www.youtube.com/watch?v=SPx4lOKJbv4",
+      "title": "Kodiaks Vrs Whalers 11/23/2026"
+    }
+  ],
+  "88": [
+    {
+      "team": "Sk8Balls",
+      "url": "https://www.youtube.com/watch?v=aw0JAgrb7YM",
+      "title": "2026-11-29 - Sk8Balls vs Clockwork Orange",
+      "moments": [
+        {
+          "t": 0,
+          "label": "Game Start"
+        },
+        {
+          "t": 944,
+          "label": "Goal - Sk8Balls (0-1) - Brian Kornfield"
+        },
+        {
+          "t": 1241,
+          "label": "Goal - Clockwork Orange (1-1) - Robert Gerard"
+        },
+        {
+          "t": 2044,
+          "label": "Goal - Sk8balls (2-1) - Jeff Dubb"
+        },
+        {
+          "t": 2281,
+          "label": "Goal - Clockwork Orange (2-2) - Ryan Avena"
+        },
+        {
+          "t": 3080,
+          "label": "Goal - Sk8Balls (2-3) - Brian Kornfield"
+        }
+      ]
+    },
+    {
+      "team": "Clockwork Orange",
+      "url": "https://www.youtube.com/watch?v=8WWIvhSUamo",
+      "title": "Clockwork Orange vs Sk8Balls 11/29/26"
+    }
+  ],
   "_comment": "Game videos by game number. Each entry: { \"team\": <whose channel>, \"url\": <video link>, \"title\": <video title> }. Edit freely; \"npm run videos\" only adds new matches."
 }
