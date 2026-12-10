@@ -440,8 +440,9 @@ const SCHEDULE_COLS = [
     process.exit(1);
   }
 })();
-fs.rmSync(OUT, { recursive: true, force: true });
+// Empty the folder rather than delete it: in Docker it's a mounted volume, which can't be removed (EBUSY).
 fs.mkdirSync(OUT, { recursive: true });
+for (const f of fs.readdirSync(OUT)) fs.rmSync(path.join(OUT, f), { recursive: true, force: true });
 for (const f of ['style.css', 'app.js', 'logo.png']) fs.copyFileSync(path.join('src', f), path.join(OUT, f));
 // File formats other tools follow (versioned; see each schema's description).
 fs.cpSync(path.join('src', 'formats'), path.join(OUT, 'formats'), { recursive: true });
