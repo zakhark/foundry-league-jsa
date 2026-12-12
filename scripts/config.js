@@ -29,6 +29,10 @@ module.exports = {
   // Standings points.
   points: { win: 2, otLoss: 1, tie: 1 },
 
+  // Playoff bracket names, best seeds first; each bracket takes the next 4 teams
+  // in the standings (seeds 1-4, 5-8, 9-12).
+  playoffs: { brackets: ['Championship', 'Middle bracket', 'Lower bracket'] },
+
   // Team names to show instead of the sheet's spelling, everywhere on the site
   // and in the calendar and BenchApp files. Applied when the sheet is read; the
   // old spelling also keeps working as a key in team-links.json and the

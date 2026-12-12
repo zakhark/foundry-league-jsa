@@ -543,6 +543,31 @@ function rankTeams(list, P) {
   return out;
 }
 
+// Playoff brackets: each group of seeds (1-4, 5-8, ...) is a bracket. Its
+// first two playoff games are the semifinals and the next one the final;
+// games are matched by their teams, so the sheet needs no extra columns.
+// Labels each game with g.round ('Semifinal' | 'Final') and g.bracket.
+function playoffBrackets(standings, games, names, warn = () => {}) {
+  const playoff = games.filter((g) => g.playoff && !g.tbd && g.home && g.away);
+  if (!playoff.length) return [];
+  const size = 4;
+  const brackets = names.map((name, i) => ({ name, teams: standings.slice(i * size, (i + 1) * size), semis: [], final: null }))
+    .filter((b) => b.teams.length);
+  for (const g of playoff) {
+    const b = brackets.find((x) => x.teams.some((t) => t.name === g.home) && x.teams.some((t) => t.name === g.away));
+    if (!b) { warn(`Playoff game #${g.num} (${g.away} at ${g.home}) isn't between two teams of the same bracket`); continue; }
+    if (b.semis.length < 2) b.semis.push(g);
+    else if (!b.final) b.final = g;
+    else { warn(`${b.name} has more playoff games than a semifinal pair and a final; #${g.num} is left out`); continue; }
+    g.bracket = b.name;
+    g.round = b.semis.includes(g) ? 'Semifinal' : 'Final';
+  }
+  // The top seed's semifinal first (1 v 3, then 2 v 4).
+  const seedOf = (g) => Math.min(...[g.home, g.away].map((n) => standings.findIndex((t) => t.name === n)));
+  brackets.forEach((b) => b.semis.sort((x, y) => seedOf(x) - seedOf(y)));
+  return brackets;
+}
+
 function build(d) {
   const P = config.points;
 
@@ -757,10 +782,11 @@ function build(d) {
     ...d,
     teams,
     standings,
+    brackets: playoffBrackets(standings, d.games, config.playoffs.brackets, warn),
     players: [...players.values()].sort((a, b) => a.name.localeCompare(b.name)),
     goalies: goalieList,
     warnings,
   };
 }
 
-module.exports = { rankTeams, load, loadArchive, freeze, seasonDir, archiveFile, slugify, makePlayerMatcher, isYouTube, realGoals };
+module.exports = { rankTeams, playoffBrackets, load, loadArchive, freeze, seasonDir, archiveFile, slugify, makePlayerMatcher, isYouTube, realGoals };
