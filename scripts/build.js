@@ -258,10 +258,14 @@ function scoreText(g) {
   return `${g.awayScore}–${g.homeScore}${suffix}`;
 }
 
+// "Championship semifinal", or just "Playoffs" for a game outside the brackets.
+const playoffLabel = (g) => (g.bracket ? `${esc(g.bracket)} ${g.round.toLowerCase()}` : 'Playoffs');
+
 // ---------- layout ----------
 const NAV = [
   ['index.html', 'Standings'],
   ['schedule.html', 'Schedule'],
+  ...(D.brackets.length ? [['playoffs.html', 'Playoffs']] : []),
   ['teams/index.html', 'Teams'],
   ['players.html', 'Players'],
   ['goalies.html', 'Goalies'],
@@ -394,7 +398,7 @@ function gameCard(g, r) {
   <div class="meta"><span>${dateLabel(g)}</span>${status}</div>
   ${line('away')}
   ${line('home')}
-  <div class="meta"><span>${place(g)}</span><span>${g.videos.length ? `${YT_ICON} ` : ''}Game ${g.num}${g.playoff ? ' · Playoffs' : ''}</span></div>
+  <div class="meta"><span>${place(g)}</span><span>${g.videos.length ? `${YT_ICON} ` : ''}Game ${g.num}${g.playoff ? ` · ${playoffLabel(g)}` : ''}</span></div>
 </a>`;
 }
 
@@ -475,6 +479,14 @@ if (logoFiles.length) {
 
   const body = `
 <h1>${esc(SEASON)} Standings</h1>
+${D.brackets.length ? (() => {
+    const champ = D.brackets[0].final && D.brackets[0].final.played && D.brackets[0].final.winner;
+    return `<a class="playoff-cta" href="playoffs.html">
+  <span class="cta-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3V3Zm0 4H6v1a2 2 0 0 0 1 1.7V7Zm10 0v2.7A2 2 0 0 0 18 8V7h-1ZM6 20h12v2H6v-2Z"/></svg></span>
+  <span class="cta-text"><b>${esc(SEASON)} Playoffs</b><small>${champ ? `Champion: ${esc(champ)}` : D.brackets.map((b) => esc(b.name)).join(' · ')}</small></span>
+  <span class="cta-go">View brackets <span aria-hidden="true">→</span></span>
+</a>`;
+  })() : ''}
 <p class="lede">${played.filter((g) => !g.playoff).length} games played · ${D.games.filter((g) => !g.played && !g.tbd).length} remaining. ${config.points.win} points for a win, ${config.points.otLoss} for an overtime or shootout loss.</p>
 ${standingsTable(r)}
 
@@ -570,7 +582,7 @@ for (const g of D.games) {
   <div class="center">${shown(g) ? `<div class="big">${shown(g).awayScore}<span>–</span>${shown(g).homeScore}</div><div>${g.played ? `Final${g.so ? ' (SO)' : g.ot ? ' (OT)' : ''}` : liveLabel(g)}</div>` : `<div class="big vs">vs</div><div>${esc(g.time) || 'TBD'}</div>`}</div>
   <div class="side${g.played && g.winner === g.home ? ' won' : ''}">${teamLink(g.home, r, { bold: true })}<small>Home${teamOf(g.home) ? ` · ${rec(teamOf(g.home))}` : ''}</small></div>
 </div>
-<p class="center-text muted">${dateLabel(g)} · ${esc(g.time)} · ${place(g)} · Week ${g.week ?? '–'}${g.playoff ? ' · Playoffs' : ''}</p>
+<p class="center-text muted">${dateLabel(g)} · ${esc(g.time)} · ${place(g)} · Week ${g.week ?? '–'}${g.playoff ? ` · <a href="${r}playoffs.html">${playoffLabel(g)}</a>` : ''}</p>
 ${g.comment ? `<p class="note">${esc(g.comment)}</p>` : ''}${g.fromRink ? `<p class="note rink-note">${g.fromRink === 'final' ? 'Final score' : liveLabel(g) === 'Live' ? 'Live score' : 'Score so far (the rink hasn&rsquo;t marked this game final yet)'} from the rink&rsquo;s game center. The league sheet hasn&rsquo;t been updated yet, so ${g.fromRink === 'final' ? 'scorers and penalties will show up once it is.' : 'this game isn&rsquo;t in the standings yet.'}</p>` : ''}
 ${videoPlayer(g)}
 ${linkOnly.length || g.gameCenter || g.blackbear ? `<div class="videos">${linkOnly.map((v) => `<a class="pill yt" href="${esc(v.url)}" target="_blank" rel="noopener" title="${esc(v.title)}">${YT_ICON}Watch${v.team ? ` · ${esc(v.team)} video` : ''}</a>`).join('')}${g.blackbear ? `<a class="pill gc" href="${esc(g.blackbear)}" target="_blank" rel="noopener" title="The rink's stream of this game on Black Bear TV (needs a Black Bear TV subscription)">${TV_ICON}Black Bear TV</a>` : ''}${g.gameCenter ?`<a class="pill gc" href="${esc(g.gameCenter.url)}" target="_blank" rel="noopener" title="This game on the rink's TimeToScore game center">${GC_ICON}Rink game center</a>${g.played ? `<a class="pill gc" href="${esc(g.gameCenter.scoresheet)}" target="_blank" rel="noopener" title="Official scoresheet (PDF) from the rink">${SHEET_ICON}Official scoresheet</a>` : ''}` : ''}</div>` : ''}`;
@@ -893,6 +905,36 @@ ${log.length ? table([{ label: 'Game', cls: 'num' }, { label: 'Date' }, { label:
 </div>
 ${table([{ label: 'Game', cls: 'num' }, { label: 'Date' }, { label: 'Player', sort: 'text' }, { label: 'Subbed for', sort: 'text' }, { label: 'Opponent', sort: 'text' }, { label: 'Regular team', sort: 'text' }], rows, { sortable: true })}`;
   page({ file: 'subs.html', title: 'Subs', body });
+}
+
+// ---------- Playoffs ----------
+if (D.brackets.length) {
+  const r = '';
+  const winnerOf = (g) => (g && g.played ? g.winner : '');
+  const finalCard = (b) => {
+    if (b.final) return gameCard(b.final, r);
+    // Not scheduled yet: show who's through, or which game decides it.
+    const slot = (g) => (winnerOf(g)
+      ? `<span class="team">${teamMark(g.winner, r)}${esc(g.winner)}</span>`
+      : `<span class="muted">${g ? `Winner of game ${g.num}` : 'TBD'}</span>`);
+    return `<div class="card game-card"><div class="meta"><span>Final</span><span>Date TBD</span></div>
+  <div class="line">${slot(b.semis[0])}</div><div class="line">${slot(b.semis[1])}</div><div class="meta"><span></span><span>${esc(b.name)} final</span></div></div>`;
+  };
+  const section = (b) => {
+    const champ = winnerOf(b.final);
+    return `<section class="bracket">
+<h2>${esc(b.name)}</h2>
+<ol class="seeds">${b.teams.map((t) => `<li><b>${t.rank}</b>${teamLink(t.name, r)}</li>`).join('')}</ol>
+<div class="bracket-rounds">
+  <div><h3>Semifinals</h3><div class="bracket-col">${b.semis.map((g) => gameCard(g, r)).join('')}</div></div>
+  <div><h3>Final</h3><div class="bracket-col">${finalCard(b)}${champ ? `<p class="champ">🏆 ${teamLink(champ, r, { bold: true })}</p>` : ''}</div></div>
+</div>
+</section>`;
+  };
+  const body = `<h1>${esc(SEASON)} Playoffs</h1>
+<p class="lede">Three brackets of four, seeded by the final standings. In each bracket the 1st seed plays the 3rd and the 2nd plays the 4th; the winners meet in the final. Tied games go to overtime and a shootout, as in the regular season.</p>
+${D.brackets.map(section).join('\n')}`;
+  page({ file: 'playoffs.html', title: 'Playoffs', body, desc: `${SEASON} playoff brackets` });
 }
 
 // ---------- Videos ----------

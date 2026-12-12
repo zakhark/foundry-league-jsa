@@ -312,3 +312,26 @@ table.pin-1 tbody tr:hover > :nth-child(1), table.pin-2 tbody tr:hover > :nth-ch
 .gm-list li.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .gm-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 .gm-seek { white-space: nowrap; font-size: .85rem; margin-left: 4px; }
+
+/* Playoff brackets: semifinals beside the final; stacked on phones. */
+.bracket { margin-bottom: 28px; }
+.bracket-rounds { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; align-items: center; }
+.bracket-rounds > * { min-width: 0; }
+.bracket-rounds h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 8px 0; }
+.bracket-col { display: grid; gap: 12px; }
+.champ { font-size: 1.1rem; margin: 4px 0 0; }
+@media (max-width: 720px) { .bracket-rounds { grid-template-columns: 1fr; } }
+.seeds { list-style: none; padding: 0; margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.seeds li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.seeds b { color: var(--muted); min-width: 1.2em; text-align: right; }
+
+/* Home-page link to the playoff brackets. */
+.playoff-cta { display: flex; align-items: center; gap: 14px; margin: 8px 0 18px; padding: 14px 18px; border-radius: var(--radius); color: #fff; background: linear-gradient(120deg, var(--header) 0%, #1b4f9c 100%); border: 1px solid color-mix(in srgb, #fff 12%, transparent); box-shadow: 0 2px 10px rgb(13 35 64 / .18); transition: transform .15s ease, box-shadow .15s ease; }
+.playoff-cta:hover { text-decoration: none; transform: translateY(-1px); box-shadow: 0 6px 18px rgb(13 35 64 / .28); }
+.playoff-cta:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.cta-icon { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: rgb(255 255 255 / .12); color: #f5c542; }
+.cta-text { flex: 1; min-width: 0; display: grid; }
+.cta-text b { font-size: 1.15rem; }
+.cta-text small { opacity: .8; }
+.cta-go { flex: none; padding: 8px 16px; border-radius: 999px; background: #f5c542; color: #15202b; font-weight: 700; white-space: nowrap; }
+@media (max-width: 520px) { .playoff-cta { flex-wrap: wrap; } .cta-go { width: 100%; text-align: center; } }
