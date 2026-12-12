@@ -513,6 +513,36 @@ const realGoals = (g, side) => {
 };
 
 // ---------- Derived stats ----------
+// The league's tiebreakers: points and P%, then among the tied teams only:
+// head-to-head record (points), head-to-head goal difference, head-to-head
+// goals. Then overall wins, goal difference and goals stand in for the
+// commissioner's decision.
+function rankTeams(list, P) {
+  const sorted = [...list].sort((a, b) => b.pts - a.pts || b.pct - a.pct);
+  const out = [];
+  for (let i = 0; i < sorted.length;) {
+    let j = i + 1;
+    while (j < sorted.length && sorted[j].pts === sorted[i].pts && sorted[j].pct === sorted[i].pct) j++;
+    const group = sorted.slice(i, j);
+    const h = new Map(group.map((t) => {
+      const s = { pts: 0, gf: 0, ga: 0 };
+      for (const o of group) {
+        const r = t.h2h.get(o.name);
+        if (r) { s.pts += r.w * P.win + r.otl * P.otLoss + r.t * P.tie; s.gf += r.gf; s.ga += r.ga; }
+      }
+      return [t, s];
+    }));
+    group.sort((a, b) => {
+      const x = h.get(a), y = h.get(b);
+      return y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf
+        || b.w - a.w || b.diff - a.diff || b.gf - a.gf || a.name.localeCompare(b.name);
+    });
+    out.push(...group);
+    i = j;
+  }
+  return out;
+}
+
 function build(d) {
   const P = config.points;
 
@@ -566,9 +596,7 @@ function build(d) {
     t.streak = last ? `${last === 'OTL' ? 'OTL' : last}${n}` : '';
     t.last5 = t.results.slice(-5);
   }
-  const standings = [...teams.values()]
-    .filter((t) => t.roster.length || t.gp)
-    .sort((a, b) => b.pts - a.pts || b.pct - a.pct || b.w - a.w || b.diff - a.diff || b.gf - a.gf || a.name.localeCompare(b.name));
+  const standings = rankTeams([...teams.values()].filter((t) => t.roster.length || t.gp), P);
   standings.forEach((t, i) => { t.rank = i + 1; });
   // Per-game rates, since teams have played different numbers of games, and
   // league ranks by them: offense by GF/G (higher is better), defense by GA/G
@@ -735,4 +763,4 @@ function build(d) {
   };
 }
 
-module.exports = { load, loadArchive, freeze, seasonDir, archiveFile, slugify, makePlayerMatcher, isYouTube, realGoals };
+module.exports = { rankTeams, load, loadArchive, freeze, seasonDir, archiveFile, slugify, makePlayerMatcher, isYouTube, realGoals };
