@@ -36,8 +36,6 @@ const renameInText = (text) => {
   return t;
 };
 
-const warnings = [];
-const warn = (msg) => warnings.push(msg);
 
 function getSheet(wb, name) {
   const real = name instanceof RegExp ? wb.SheetNames.find((n) => name.test(n)) : name;
@@ -132,7 +130,7 @@ function makePlayerMatcher(roster, warn) {
   };
 }
 
-function parseWorkbook(file) {
+function parseWorkbook(file, warn = () => {}) {
   const wb = XLSX.readFile(file, { cellStyles: false });
 
   // ---------- Team name canonicalisation ----------
@@ -316,7 +314,7 @@ function setResult(g) {
 // the sheet has no score for yet. A final score is used as the result
 // (g.fromRink = 'final'); a live one is only shown (g.fromRink = 'live'). Anything
 // the sheet already has a score for is left alone, as is an old file.
-function applyRinkScores(raw) {
+function applyRinkScores(raw, warn) {
   const file = config.rinkScores.file;
   if (!fs.existsSync(file)) return;
   const json = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -347,7 +345,8 @@ const seasonDir = (season) => path.join(SEASONS_DIR, String(season));
 
 // Attaches team links, game videos and rink links to parsed season data, then
 // calculates everything. Works the same for a live workbook and an archive.
-function assemble(raw) {
+function assemble(raw, warnings = []) {
+  const warn = (msg) => warnings.push(msg);
   const { season, roster, games, scheduleNotes, events, subs, scheduleUpdates } = raw;
   const gameByNum = new Map(games.map((g) => [g.num, g]));
   const teamNames = new Map();
@@ -473,15 +472,17 @@ function assemble(raw) {
     for (const [num, goals] of picked) if (goals.length) gameByNum.get(num).analytics = { goals };
   }
 
-  return build({ season, roster, games, scheduleNotes, events: allEvents, subs, scheduleUpdates, teamLinks, gameCenterTeams });
+  return build({ warnings, season, roster, games, scheduleNotes, events: allEvents, subs, scheduleUpdates, teamLinks, gameCenterTeams }, gameByNum, warn);
 }
 
 // Live season: read the workbook.
 // { rink: false } reads the sheet alone, without scores from the rink.
 function load(file, { rink = true } = {}) {
-  const raw = parseWorkbook(file);
-  if (rink) applyRinkScores(raw);
-  return assemble(raw);
+  const warnings = [];
+  const warn = (msg) => warnings.push(msg);
+  const raw = parseWorkbook(file, warn);
+  if (rink) applyRinkScores(raw, warn);
+  return assemble(raw, warnings);
 }
 
 // ---------- Season archives ----------
@@ -513,6 +514,20 @@ const realGoals = (g, side) => {
 };
 
 // ---------- Derived stats ----------
+function resultFor(g, team) {
+  if (g.tie) return 'T';
+  if (g.winner === team) return 'W';
+  return g.ot ? 'OTL' : 'L';
+}
+
+function pointsFor(record, rules) {
+  return record.w * rules.win + record.otl * rules.otLoss + record.t * rules.tie;
+}
+
+function isSubAppearance(p, entry) {
+  return Boolean(entry.sub || !p.teams.includes(entry.team));
+}
+
 // The league's tiebreakers: points and P%, then among the tied teams only:
 // head-to-head record (points), head-to-head goal difference, head-to-head
 // goals. Then overall wins, goal difference and goals stand in for the
@@ -528,7 +543,7 @@ function rankTeams(list, P) {
       const s = { pts: 0, gf: 0, ga: 0 };
       for (const o of group) {
         const r = t.h2h.get(o.name);
-        if (r) { s.pts += r.w * P.win + r.otl * P.otLoss + r.t * P.tie; s.gf += r.gf; s.ga += r.ga; }
+        if (r) { s.pts += pointsFor(r, P); s.gf += r.gf; s.ga += r.ga; }
       }
       return [t, s];
     }));
@@ -553,9 +568,13 @@ function playoffBrackets(standings, games, names, warn = () => {}) {
   const size = 4;
   const brackets = names.map((name, i) => ({ name, teams: standings.slice(i * size, (i + 1) * size), semis: [], final: null }))
     .filter((b) => b.teams.length);
+  const bracketOf = new Map();
+  for (const b of brackets) {
+    for (const t of b.teams) bracketOf.set(t.name, b);
+  }
   for (const g of playoff) {
-    const b = brackets.find((x) => x.teams.some((t) => t.name === g.home) && x.teams.some((t) => t.name === g.away));
-    if (!b) { warn(`Playoff game #${g.num} (${g.away} at ${g.home}) isn't between two teams of the same bracket`); continue; }
+    const b = bracketOf.get(g.home);
+    if (!b || b !== bracketOf.get(g.away)) { warn(`Playoff game #${g.num} (${g.away} at ${g.home}) isn't between two teams of the same bracket`); continue; }
     if (b.semis.length < 2) b.semis.push(g);
     else if (!b.final) b.final = g;
     else { warn(`${b.name} has more playoff games than a semifinal pair and a final; #${g.num} is left out`); continue; }
@@ -563,12 +582,65 @@ function playoffBrackets(standings, games, names, warn = () => {}) {
     g.round = b.semis.includes(g) ? 'Semifinal' : 'Final';
   }
   // The top seed's semifinal first (1 v 3, then 2 v 4).
-  const seedOf = (g) => Math.min(...[g.home, g.away].map((n) => standings.findIndex((t) => t.name === n)));
+  const seed = new Map(standings.map((t, i) => [t.name, i]));
+  const seedOf = (g) => Math.min(seed.get(g.home), seed.get(g.away));
   brackets.forEach((b) => b.semis.sort((x, y) => seedOf(x) - seedOf(y)));
   return brackets;
 }
 
-function build(d) {
+// Each game has one log entry. Only played substitute appearances count as games.
+function playerStats(p, teams, gameByNum, displayGames = gameByNum) {
+  const blank = () => ({ goals: 0, soGoals: 0, pim: 0 });
+  const stats = { team: { ...blank(), subGames: 0 }, sub: { ...blank(), subGames: 0 } };
+  const add = (row, entry) => {
+    row.goals += entry.goals;
+    row.soGoals += entry.soGoals;
+    row.pim += entry.pim;
+  };
+  const statsByTeam = new Map(p.teams.map((name) => [name, { ...blank(), regGoals: 0 }]));
+  let teamGoals = 0;
+  for (const [num, entry] of p.log) {
+    const game = gameByNum.get(num);
+    if (isSubAppearance(p, entry)) {
+      add(stats.sub, entry);
+      if (game?.played) stats.sub.subGames++;
+      continue;
+    }
+    const row = statsByTeam.get(entry.team);
+    add(row, entry);
+    // Totals include playoffs, but goal shares only count regular-season games.
+    const displayed = displayGames.get(num);
+    if (displayed && !displayed.playoff) row.regGoals += entry.goals;
+    if (entry.team === p.team && game && !game.playoff) teamGoals += entry.goals;
+  }
+  // Rink-only scores have no scorer details yet.
+  const share = (team, goals) => {
+    const count = team.gf - team.rinkGf;
+    return count ? goals / count : null;
+  };
+  for (const [name, row] of statsByTeam) {
+    add(stats.team, row);
+    row.share = share(teams.get(name), row.regGoals);
+  }
+  stats.total = { ...stats.sub };
+  add(stats.total, stats.team);
+  const teamGoalPct = p.team ? share(teams.get(p.team), teamGoals) : null;
+  return { stats, statsByTeam, teamGoals, teamGoalPct };
+}
+
+// Preserve the first match for rendering and the last for feeds and player profiles.
+function displayIndex(games, gameByNum, warn) {
+  if (gameByNum.size === games.length) return gameByNum;
+  const first = new Map();
+  for (const g of games) {
+    if (first.has(g.num)) warn(`Duplicate game #${g.num}`);
+    else first.set(g.num, g);
+  }
+  return first;
+}
+
+function build(d, gameByNum, warn) {
+  const displayGames = displayIndex(d.games, gameByNum, warn);
   const P = config.points;
 
   // Teams
@@ -601,7 +673,7 @@ function build(d) {
       const opp = side === 'home' ? g.away : g.home;
       const gf = realGoals(g, side);
       const ga = realGoals(g, other(side));
-      const res = g.tie ? 'T' : g.winner === t.name ? 'W' : g.ot ? 'OTL' : 'L';
+      const res = resultFor(g, t.name);
       t.gp++; t.gf += gf; t.ga += ga;
       record(t, res);
       t.results.push(res);
@@ -612,7 +684,7 @@ function build(d) {
     }
   }
   for (const t of teams.values()) {
-    t.pts = t.w * P.win + t.otl * P.otLoss + t.t * P.tie;
+    t.pts = pointsFor(t, P);
     t.pct = t.gp ? t.pts / (t.gp * P.win) : 0;
     t.diff = t.gf - t.ga;
     const last = t.results[t.results.length - 1];
@@ -638,15 +710,12 @@ function build(d) {
 
   // Players: rostered players plus anyone appearing in events or the sub list.
   const players = new Map();
-  const blankStats = () => ({ subGames: 0, goals: 0, soGoals: 0, pim: 0 });
   const player = (name) => {
     const key = name.toLowerCase();
     if (!players.has(key)) {
       players.set(key, {
         name, slug: slugify(name), team: '', teams: [], number: '', position: '', captain: '',
-        goals: 0, soGoals: 0, pim: 0, penalties: 0, teamGoals: 0, teamGoalPct: null,
         assists: 0, taggedGames: [], // from tagged video (scripts/analytics.js)
-        stats: { team: blankStats(), sub: blankStats(), total: blankStats() }, // filled in below
         log: new Map(), // game num -> { team, goals, soGoals, pim, penalties: [] }
       });
     }
@@ -666,10 +735,10 @@ function build(d) {
   for (const e of d.events) {
     const p = player(e.player);
     const entry = logFor(p, e.game, e.team);
-    if (e.type === 'Goal') { p.goals += e.qty; entry.goals += e.qty; }
-    else if (e.type === 'SO Goal') { p.soGoals += e.qty; entry.soGoals += e.qty; }
+    if (e.type === 'Goal') entry.goals += e.qty;
+    else if (e.type === 'SO Goal') entry.soGoals += e.qty;
     else if (e.type === 'Penalty') {
-      p.penalties++; p.pim += e.qty; entry.pim += e.qty;
+      entry.pim += e.qty;
       entry.penalties.push(e.detail || 'Penalty');
       if (teams.has(e.team)) teams.get(e.team).pim += e.qty;
     } else warn(`Unknown stat type "${e.type}" in game #${e.game}`);
@@ -695,38 +764,6 @@ function build(d) {
       if (inGame.has(p.name.toLowerCase()) || p.teams.includes(g.home) || p.teams.includes(g.away)) p.taggedGames.push(g.num);
     }
   }
-  for (const p of players.values()) {
-    p.taggedGames.sort((a, b) => a - b);
-  }
-
-  // Split each player's stats: games for their own roster team(s), games as a
-  // sub (sub list, or any other team), and the total. Games played aren't
-  // known for team games (the sheet doesn't record attendance), only for subs.
-  const gameByNum = new Map(d.games.map((g) => [g.num, g]));
-  for (const p of players.values()) {
-    const subGames = new Set();
-    for (const [num, e] of p.log) {
-      const s = e.sub || !p.teams.includes(e.team) ? p.stats.sub : p.stats.team;
-      s.goals += e.goals; s.soGoals += e.soGoals; s.pim += e.pim;
-      const g = gameByNum.get(num);
-      if (s === p.stats.sub && g && g.played) subGames.add(num);
-    }
-    p.stats.sub.subGames = p.stats.total.subGames = subGames.size;
-    for (const k of ['goals', 'soGoals', 'pim']) p.stats.total[k] = p.stats.team[k] + p.stats.sub[k];
-  }
-  // Share of their team's goals: regular-season goals for their (first) roster
-  // team, divided by that team's GF. Like GF, playoff games don't count.
-  for (const p of players.values()) {
-    p.teamGoals = 0;
-    for (const [num, e] of p.log) {
-      const g = gameByNum.get(num);
-      if (p.team && e.team === p.team && !e.sub && g && !g.playoff) p.teamGoals += e.goals;
-    }
-    const t = p.team && teams.get(p.team);
-    // Rink-only scores have no scorers yet, so leave those games out.
-    p.teamGoalPct = t && t.gf - t.rinkGf ? p.teamGoals / (t.gf - t.rinkGf) : null;
-  }
-
   // Goalies: from starting goalies in the schedule.
   const goalies = new Map();
   // A goalie's "main" team is one whose roster they are on; other starts are as a sub.
@@ -749,21 +786,29 @@ function build(d) {
       const ga = realGoals(g, other(side));
       s.gp++; s.ga += ga;
       if (ga === 0) s.sho++;
-      record(s, g.tie ? 'T' : g.winner === teamName ? 'W' : g.ot ? 'OTL' : 'L');
+      record(s, resultFor(g, teamName));
       player(name);
     }
   }
   const goalieList = [...goalies.values()].map((s) => ({
     ...s,
-    pts: s.w * P.win + s.otl * P.otLoss + s.t * P.tie,
+    pts: pointsFor(s, P),
     gaa: s.gp ? s.ga / s.gp : 0,
   }));
   goalieList.forEach((s) => teams.get(s.team) && teams.get(s.team).goalies.push(s));
 
+  // Include players who appear only as starting goalies.
+  for (const p of players.values()) {
+    p.taggedGames.sort((a, b) => a - b);
+    Object.assign(p, playerStats(p, teams, gameByNum, displayGames));
+  }
+
   // Per-game details and sanity checks.
+  const eventsByGame = Map.groupBy(d.events, (e) => e.game);
+  const subsByGame = Map.groupBy(d.subs, (s) => s.game);
   for (const g of d.games) {
-    g.events = d.events.filter((e) => e.game === g.num);
-    g.subs = d.subs.filter((s) => s.game === g.num);
+    g.events = eventsByGame.get(g.num) ?? [];
+    g.subs = subsByGame.get(g.num) ?? [];
     if (g.played) {
       const goals = (t) => g.events.filter((e) => e.team === t && e.type === 'Goal').reduce((n, e) => n + e.qty, 0);
       g.homeGoals = realGoals(g, 'home');
@@ -780,13 +825,16 @@ function build(d) {
 
   return {
     ...d,
+    gameByNum: displayGames,
     teams,
     standings,
     brackets: playoffBrackets(standings, d.games, config.playoffs.brackets, warn),
     players: [...players.values()].sort((a, b) => a.name.localeCompare(b.name)),
     goalies: goalieList,
-    warnings,
   };
 }
 
-module.exports = { rankTeams, playoffBrackets, load, loadArchive, freeze, seasonDir, archiveFile, slugify, makePlayerMatcher, isYouTube, realGoals };
+module.exports = {
+  load, loadArchive, freeze, seasonDir, archiveFile, slugify, makePlayerMatcher, isYouTube, realGoals,
+  resultFor, pointsFor, isSubAppearance, playerStats, rankTeams, playoffBrackets,
+};

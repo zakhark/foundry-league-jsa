@@ -16,11 +16,14 @@ function parseTime(s) {
   return { h, m: Number(m[2]) };
 }
 
-// Offset of a time zone from UTC at a given instant, in minutes.
-function tzOffset(ms, timeZone) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
-    timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
-  }).formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
+const localTime = new Intl.DateTimeFormat('en-US', {
+  timeZone: config.timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit',
+});
+
+// League time zone offset from UTC at a given instant, in minutes.
+function tzOffset(ms) {
+  const parts = Object.fromEntries(localTime.formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
   const asUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour % 24, +parts.minute, +parts.second);
   return (asUtc - ms) / 60000;
 }
@@ -32,8 +35,8 @@ function startOf(g) {
   if (!g.date || !t) return null;
   const local = Date.UTC(g.date.getUTCFullYear(), g.date.getUTCMonth(), g.date.getUTCDate(), t.h, t.m);
   // Two passes settle the offset even next to a daylight-saving change.
-  let ms = local - tzOffset(local, config.timeZone) * 60000;
-  ms = local - tzOffset(ms, config.timeZone) * 60000;
+  let ms = local - tzOffset(local) * 60000;
+  ms = local - tzOffset(ms) * 60000;
   return new Date(ms);
 }
 

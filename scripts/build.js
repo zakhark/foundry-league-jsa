@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const config = require('./config');
-const { load, loadArchive, archiveFile, slugify } = require('./data');
+const { load, loadArchive, archiveFile, slugify, resultFor, pointsFor, isSubAppearance } = require('./data');
 const { startOf } = require('./calendar');
 
 const argv = process.argv.slice(2);
@@ -66,12 +66,12 @@ const LOGO_EXT = /\.(png|jpe?g|webp|svg)$/i;
 const logoFiles = fs.existsSync(LOGO_DIR) ? fs.readdirSync(LOGO_DIR).filter((f) => LOGO_EXT.test(f)) : [];
 // Teams without a logo get a generated placeholder (see placeholderLogo), so
 // every team has an image of the same shape and rows line up.
-const placeholderLogos = new Set(); // team slugs
-const logoOf = (name) => {
-  const f = logoFiles.find((x) => x.replace(LOGO_EXT, '') === slugify(name));
-  if (f) return `logos/${f}`;
-  return placeholderLogos.has(slugify(name)) ? `logos/${slugify(name)}.svg` : '';
-};
+const logos = new Map();
+for (const file of logoFiles) {
+  const slug = file.replace(LOGO_EXT, '');
+  if (!logos.has(slug)) logos.set(slug, `logos/${file}`);
+}
+const logoOf = (name) => logos.get(slugify(name)) || '';
 // A square in the team colour with the team's initials, e.g. "K" for Kodiaks.
 const placeholderLogo = (name) => {
   const initials = name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
@@ -133,7 +133,7 @@ const videoLink = (g) => {
 };
 
 // Games that have video, newest first.
-const videoGames = () => D.games.filter((g) => g.videos && g.videos.length).sort((a, b) => (b.date || 0) - (a.date || 0) || b.num - a.num);
+const videoGames = D.games.filter((g) => g.videos && g.videos.length).sort((a, b) => (b.date || 0) - (a.date || 0) || b.num - a.num);
 const youTubeId = (url) => {
   const m = /[?&]v=([\w-]{11})/.exec(url) || /youtu\.be\/([\w-]{11})/.exec(url) || /\/(?:live|shorts|embed)\/([\w-]{11})/.exec(url);
   return m ? m[1] : '';
@@ -409,7 +409,7 @@ function scheduleRows(games, r, perspective) {
       : g.live ? `${gameLink(g, r, `${g.live.awayScore}–${g.live.homeScore}`)} <small class="live" title="${RINK_TIP}">${liveLabel(g).toLowerCase()}</small>`
       : gameLink(g, r, 'Preview');
     if (perspective && g.played) {
-      const res = g.tie ? 'T' : g.winner === perspective ? 'W' : g.ot ? 'OTL' : 'L';
+      const res = resultFor(g, perspective);
       const us = g.home === perspective ? g.homeScore : g.awayScore;
       const them = g.home === perspective ? g.awayScore : g.homeScore;
       result = `<i class="badge r-${res.toLowerCase()}">${res}</i> ${gameLink(g, r, `${us}–${them}${g.so ? ' SO' : g.ot ? ' OT' : ''}`)}${rinkTag(g)}`;
@@ -454,7 +454,7 @@ fs.mkdirSync(path.join(OUT, 'logos'), { recursive: true });
 for (const t of D.teams.values()) {
   if (logoOf(t.name)) continue;
   fs.writeFileSync(path.join(OUT, 'logos', `${t.slug}.svg`), placeholderLogo(t.name));
-  placeholderLogos.add(t.slug);
+  logos.set(t.slug, `logos/${t.slug}.svg`);
 }
 if (logoFiles.length) {
   for (const f of logoFiles) fs.copyFileSync(path.join(LOGO_DIR, f), path.join(OUT, 'logos', f));
@@ -471,8 +471,8 @@ if (logoFiles.length) {
   // The most recent results, newest first (game numbers run in date order).
   const recent = [...played].sort((a, b) => (b.date || 0) - (a.date || 0) || b.num - a.num).slice(0, config.recentCount);
   const upcoming = D.games.filter((g) => !g.played && !g.tbd).slice(0, config.upcomingCount);
-  const scorers = [...D.players].filter((p) => p.goals).sort((a, b) => b.goals - a.goals || a.name.localeCompare(b.name)).slice(0, 10);
-  const pim = [...D.players].filter((p) => p.pim).sort((a, b) => b.pim - a.pim || a.name.localeCompare(b.name)).slice(0, 5);
+  const scorers = D.players.filter((p) => p.stats.total.goals).sort((a, b) => b.stats.total.goals - a.stats.total.goals || a.name.localeCompare(b.name)).slice(0, 10);
+  const pim = D.players.filter((p) => p.stats.total.pim).sort((a, b) => b.stats.total.pim - a.stats.total.pim || a.name.localeCompare(b.name)).slice(0, 5);
   const goalies = D.goalies.filter((g) => g.main && g.gp >= 3).sort((a, b) => a.gaa - b.gaa).slice(0, 5);
   const leaderList = (items, val) => `<ol class="leaders">${items.map((p) => `<li><span>${playerLink(p.name, r)} <small class="muted">${esc(p.team)}</small></span><b>${val(p)}</b></li>`).join('')}</ol>`;
 
@@ -502,15 +502,15 @@ ${standingsTable(r)}
     <p><a href="schedule.html">Full schedule →</a></p>
   </section>
 </div>
-${videoGames().length ? `
-<h2 class="split"><span>Latest videos</span><a class="small" href="videos.html">All ${videoGames().length} game videos →</a></h2>
-<div class="video-grid">${videoGames().slice(0, 4).map((g) => videoCard(g, r)).join('')}</div>` : ''}
+${videoGames.length ? `
+<h2 class="split"><span>Latest videos</span><a class="small" href="videos.html">All ${videoGames.length} game videos →</a></h2>
+<div class="video-grid">${videoGames.slice(0, 4).map((g) => videoCard(g, r)).join('')}</div>` : ''}
 
 <h2>Leaders</h2>
 <div class="grid-3">
-  <section class="panel"><h3>Goals</h3>${leaderList(scorers, (p) => p.goals)}<a href="players.html">All players →</a></section>
+  <section class="panel"><h3>Goals</h3>${leaderList(scorers, (p) => p.stats.total.goals)}<a href="players.html">All players →</a></section>
   <section class="panel"><h3>Goals against avg <small class="muted">min. 3 GP</small></h3>${leaderList(goalies, (g) => fmt2(g.gaa))}<a href="goalies.html">All goalies →</a></section>
-  <section class="panel"><h3>Penalty minutes</h3>${leaderList(pim, (p) => p.pim)}</section>
+  <section class="panel"><h3>Penalty minutes</h3>${leaderList(pim, (p) => p.stats.total.pim)}</section>
 </div>`;
   page({ file: 'index.html', title: '', body });
 }
@@ -620,7 +620,7 @@ ${goalMap(g, r)}
 <h2>Goalies</h2>
 ${table([{ label: 'Team' }, { label: 'Goalie' }, { label: 'Decision' }], [g.away, g.home].map((t) => {
   const goalie = t === g.home ? g.homeGoalie : g.awayGoalie;
-  const dec = g.tie ? 'T' : g.winner === t ? 'W' : g.ot ? 'OTL' : 'L';
+  const dec = resultFor(g, t);
   return `<tr>${td(teamLink(t, r))}${td(goalie ? playerLink(goalie, r) : '<span class="muted">Not recorded</span>')}${td(dec)}</tr>`;
 }))}`;
   } else if (!g.tbd) {
@@ -723,22 +723,14 @@ function allTeamFiles(r) {
     const games = D.games.filter((g) => g.home === t.name || g.away === t.name);
     const roster = t.roster.map((rp) => {
       const p = playerByName.get(rp.name.toLowerCase());
-      let goals = 0, so = 0, pim = 0, regGoals = 0;
-      for (const [num, e] of p.log) {
-        if (e.team !== t.name || e.sub) continue;
-        goals += e.goals; so += e.soGoals; pim += e.pim;
-        const g = D.games.find((x) => x.num === num);
-        if (g && !g.playoff) regGoals += e.goals;
-      }
-      // Rink-only scores have no scorers yet, so leave those goals out (as on player pages).
-      const share = t.gf - t.rinkGf ? regGoals / (t.gf - t.rinkGf) : null;
+      const { goals, soGoals: so, pim, share } = p.statsByTeam.get(t.name);
       return `<tr>${[
         td(esc(rp.number), 'num', Number(rp.number) || 999), td(`${playerLink(rp.name, r)}${rp.captain ? ' <i class="badge" title="Captain">C</i>' : ''}`, '', rp.name),
         td(esc(rp.position), '', rp.position), td(goals, 'num'), td(share ? pct(share) : '', 'num', share ?? -1), td(so || '', 'num', so), td(pim, 'num'),
       ].join('')}</tr>`;
     });
     const h2h = [...t.h2h.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([opp, h]) =>
-      `<tr>${[td(teamLink(opp, r), '', opp), td(h.gp, 'num'), td(rec(h), '', h.w * 2 + h.otl + h.t), td(h.gf, 'num'), td(h.ga, 'num'), td(signed(h.gf - h.ga), `num ${h.gf > h.ga ? 'pos' : h.gf < h.ga ? 'neg' : ''}`, h.gf - h.ga)].join('')}</tr>`);
+      `<tr>${[td(teamLink(opp, r), '', opp), td(h.gp, 'num'), td(rec(h), '', pointsFor(h, config.points)), td(h.gf, 'num'), td(h.ga, 'num'), td(signed(h.gf - h.ga), `num ${h.gf > h.ga ? 'pos' : h.gf < h.ga ? 'neg' : ''}`, h.gf - h.ga)].join('')}</tr>`);
     const goalies = t.goalies.sort((a, b) => b.gp - a.gp).map((s) =>
       `<tr>${[td(playerLink(s.name, r)), td(s.main ? 'Regular' : 'Sub'), td(s.gp, 'num'), td(rec(s)), td(s.ga, 'num'), td(fmt2(s.gaa), 'num'), td(s.sho, 'num')].join('')}</tr>`);
     const subsUsed = D.subs.filter((s) => s.team === t.name);
@@ -798,7 +790,7 @@ function ordinal(n) {
     .map((p) => {
       const st = p.stats[view];
       // The team filter matches the teams this view's games were for.
-      const inView = [...p.log.values()].filter((e) => view === 'total' || (view === 'sub') === Boolean(e.sub || !p.teams.includes(e.team))).map((e) => e.team);
+      const inView = [...p.log.values()].filter((e) => view === 'total' || (view === 'sub') === isSubAppearance(p, e)).map((e) => e.team);
       const teams = [...new Set([...(view === 'sub' ? [] : p.teams), ...inView])].map((n) => (teamOf(n) ? teamOf(n).slug : '')).join(' ');
       return `<tr data-teams="${teams}" data-name="${esc(p.name.toLowerCase())}">${[
         td(playerLink(p.name, r), '', p.name),
@@ -823,11 +815,11 @@ ${VIEWS.map(([v, l]) => `<section data-view="${v}"><h2 class="view-title">${l}</
   for (const p of list) {
     const pr = '../';
     const log = [...p.log.entries()].sort((a, b) => a[0] - b[0]).map(([num, e]) => {
-      const g = D.games.find((x) => x.num === num);
+      const g = D.gameByNum.get(num);
       if (!g) return '';
       const opp = g.home === e.team ? g.away : g.home;
-      const res = g.played ? (g.tie ? 'T' : g.winner === e.team ? 'W' : g.ot ? 'OTL' : 'L') : '';
-      const sub = e.sub || !p.teams.includes(e.team);
+      const res = g.played ? resultFor(g, e.team) : '';
+      const sub = isSubAppearance(p, e);
       return `<tr data-view="${sub ? 'sub' : 'team'} total">${[
         td(gameLink(g, pr, `#${g.num}`), 'num', g.num), td(dateLabel(g), 'nowrap', g.date ? g.date.toISOString() : ''),
         td(`${teamLink(e.team, pr)}${sub && p.teams.length ? ' <i class="badge" title="Played as a sub">sub</i>' : ''}`),
@@ -888,7 +880,7 @@ ${log.length ? table([{ label: 'Game', cls: 'num' }, { label: 'Date' }, { label:
   const options = D.standings.map((t) => `<option value="${t.slug}">${esc(t.name)}</option>`).join('');
   const counts = D.standings.map((t) => [t, D.subs.filter((s) => s.team === t.name).length]).sort((a, b) => b[1] - a[1]);
   const rows = D.subs.map((s) => {
-    const g = D.games.find((x) => x.num === s.game);
+    const g = D.gameByNum.get(s.game);
     const teams = [s.team, s.mainTeam].filter((n) => teamOf(n)).map((n) => teamOf(n).slug).join(' ');
     return `<tr data-teams="${teams}" data-name="${esc(s.player.toLowerCase())}">${[
       td(g ? gameLink(g, r, `#${g.num}`) : s.game, 'num', s.game), td(g ? dateLabel(g) : '', 'nowrap', g && g.date ? g.date.toISOString() : ''),
@@ -940,7 +932,7 @@ ${D.brackets.map(section).join('\n')}`;
 // ---------- Videos ----------
 {
   const r = '';
-  const games = videoGames();
+  const games = videoGames;
   const withVideo = D.standings.filter((t) => games.some((g) => g.home === t.name || g.away === t.name));
   const options = withVideo.map((t) => `<option value="${t.slug}">${esc(t.name)}</option>`).join('');
   const channels = D.standings.filter((t) => t.links.youtube)
@@ -961,7 +953,8 @@ page({ file: '404.html', title: 'Not found', body: '<h1>Page not found</h1><p><a
 
 const count = (dir) => fs.readdirSync(path.join(OUT, dir)).filter((f) => f.endsWith('.html')).length;
 console.log(`Built ${count('.')} pages + ${count('games')} games, ${count('teams')} teams, ${count('players')} players into ${OUT}/`);
-if (D.warnings.length) {
-  console.log(`\n${new Set(D.warnings).size} data note(s) — worth checking in the spreadsheet:`);
-  for (const w of [...new Set(D.warnings)]) console.log(`  - ${w}`);
+const warnings = new Set(D.warnings);
+if (warnings.size) {
+  console.log(`\n${warnings.size} data note(s) — worth checking in the spreadsheet:`);
+  for (const w of warnings) console.log(`  - ${w}`);
 }
