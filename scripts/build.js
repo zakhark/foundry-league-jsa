@@ -157,7 +157,7 @@ function videoCard(g, r) {
   <div class="vc-body">
     <div class="meta"><span>${dateLabel(g)}</span><span>${result}</span></div>
     <a class="vc-score" href="${r}games/${g.num}.html"><div class="line">${side('away')}</div><div class="line">${side('home')}</div></a>
-    <div class="vc-links">${g.videos.map((v) => `<a href="${esc(v.url)}" target="_blank" rel="noopener" title="${esc(v.title)}">${YT_ICON}${esc(v.team || 'Video')}</a>`).join('')}<a class="muted" href="${r}games/${g.num}.html">Box score</a></div>
+    <div class="vc-links">${g.videos.map((v) => `<a href="${esc(v.url)}" target="_blank" rel="noopener" title="${esc(v.title)}">${YT_ICON}${esc(v.team || 'Video')}${v.highlights ? ' highlights' : ''}</a>`).join('')}<a class="muted" href="${r}games/${g.num}.html">Box score</a></div>
   </div>
 </div>`;
 }
@@ -170,10 +170,10 @@ function videoPlayer(g) {
   const vids = g.videos.map((v) => ({ ...v, id: youTubeId(v.url) })).filter((v) => v.id);
   if (!vids.length) return '';
   const first = vids[0];
-  const label = (v, i) => (v.team ? `${esc(v.team)} camera` : `Video ${i + 1}`);
+  const label = (v, i) => (v.team ? `${esc(v.team)} ${v.highlights ? 'highlights' : 'camera'}` : `Video ${i + 1}`);
   const angles = vids.length > 1
     ? `<span class="muted">Camera:</span>${vids.map((v, i) => `<a class="angle" href="${esc(v.url)}" target="_blank" rel="noopener" data-id="${v.id}" title="${esc(v.title)}" aria-pressed="${i === 0}">${label(v, i)}</a>`).join('')}`
-    : `<span class="muted">${first.team ? `${esc(first.team)} camera` : 'Game video'}</span>`;
+    : `<span class="muted">${first.team ? label(first) : 'Game video'}</span>`;
   return `<div class="player" data-player>
   <div class="frame"><a class="facade" href="${esc(first.url)}" target="_blank" rel="noopener" data-id="${first.id}" aria-label="Play the video of ${esc(g.away)} at ${esc(g.home)}"><img src="https://i.ytimg.com/vi/${first.id}/hqdefault.jpg" alt="" width="480" height="360" loading="lazy"><span class="play">${YT_ICON}</span></a></div>
   <div class="angles">${angles}<a class="open" href="${esc(first.url)}" target="_blank" rel="noopener" data-open>Open on YouTube ↗</a></div>
@@ -585,7 +585,7 @@ for (const g of D.games) {
 <p class="center-text muted">${dateLabel(g)} · ${esc(g.time)} · ${place(g)} · Week ${g.week ?? '–'}${g.playoff ? ` · <a href="${r}playoffs.html">${playoffLabel(g)}</a>` : ''}</p>
 ${g.comment ? `<p class="note">${esc(g.comment)}</p>` : ''}${g.fromRink ? `<p class="note rink-note">${g.fromRink === 'final' ? 'Final score' : liveLabel(g) === 'Live' ? 'Live score' : 'Score so far (the rink hasn&rsquo;t marked this game final yet)'} from the rink&rsquo;s game center. The league sheet hasn&rsquo;t been updated yet, so ${g.fromRink === 'final' ? 'scorers and penalties will show up once it is.' : 'this game isn&rsquo;t in the standings yet.'}</p>` : ''}
 ${videoPlayer(g)}
-${linkOnly.length || g.gameCenter || g.blackbear ? `<div class="videos">${linkOnly.map((v) => `<a class="pill yt" href="${esc(v.url)}" target="_blank" rel="noopener" title="${esc(v.title)}">${YT_ICON}Watch${v.team ? ` · ${esc(v.team)} video` : ''}</a>`).join('')}${g.blackbear ? `<a class="pill gc" href="${esc(g.blackbear)}" target="_blank" rel="noopener" title="The rink's stream of this game on Black Bear TV (needs a Black Bear TV subscription)">${TV_ICON}Black Bear TV</a>` : ''}${g.gameCenter ?`<a class="pill gc" href="${esc(g.gameCenter.url)}" target="_blank" rel="noopener" title="This game on the rink's TimeToScore game center">${GC_ICON}Rink game center</a>${g.played ? `<a class="pill gc" href="${esc(g.gameCenter.scoresheet)}" target="_blank" rel="noopener" title="Official scoresheet (PDF) from the rink">${SHEET_ICON}Official scoresheet</a>` : ''}` : ''}</div>` : ''}`;
+${linkOnly.length || g.gameCenter || g.blackbear ? `<div class="videos">${linkOnly.map((v) => `<a class="pill yt" href="${esc(v.url)}" target="_blank" rel="noopener" title="${esc(v.title)}">${YT_ICON}Watch${v.team ? ` · ${esc(v.team)} ${v.highlights ? 'highlights' : 'video'}` : ''}</a>`).join('')}${g.blackbear ? `<a class="pill gc" href="${esc(g.blackbear)}" target="_blank" rel="noopener" title="The rink's stream of this game on Black Bear TV (needs a Black Bear TV subscription)">${TV_ICON}Black Bear TV</a>` : ''}${g.gameCenter ?`<a class="pill gc" href="${esc(g.gameCenter.url)}" target="_blank" rel="noopener" title="This game on the rink's TimeToScore game center">${GC_ICON}Rink game center</a>${g.played ? `<a class="pill gc" href="${esc(g.gameCenter.scoresheet)}" target="_blank" rel="noopener" title="Official scoresheet (PDF) from the rink">${SHEET_ICON}Official scoresheet</a>` : ''}` : ''}</div>` : ''}`;
 
   // Goals by period: from the stat events, or from the rink's page for rink scores.
   const periodTable = () => {

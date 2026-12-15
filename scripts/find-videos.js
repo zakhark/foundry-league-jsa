@@ -13,7 +13,7 @@
 const fs = require('fs');
 const config = require('./config');
 const path = require('path');
-const { load, seasonDir } = require('./data');
+const { load, seasonDir, isHighlights } = require('./data');
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
@@ -162,7 +162,7 @@ async function main() {
       }
       const list = (result[game.num] = result[game.num] || []);
       const url = `https://www.youtube.com/watch?v=${id}`;
-      if (list.some((v) => v.url === url || v.team === team)) continue;
+      if (list.some((v) => v.url === url || (v.team === team && isHighlights(v.title) === isHighlights(title)))) continue;
       list.push({ team, url, title });
       added++;
       console.log(`  + game #${game.num}: ${title}`);

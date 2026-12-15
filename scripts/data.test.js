@@ -142,3 +142,9 @@ test('puts playoff games into brackets of four seeds: semis, then the final', ()
   assert.equal(notes.length, 1); // game 7 crosses brackets
   assert.deepEqual(playoffBrackets(standings, [games[7]], ['Top']), []);
 });
+
+test('spots "[Highlights]" videos', () => {
+  const { isHighlights } = require('./data');
+  assert.ok(isHighlights('[Highlights] 2026.12.14 Sk8balls vs Clockwork Orange'));
+  assert.ok(!isHighlights('2026-12-14 - Sk8Balls vs Clockwork Orange'));
+});
