@@ -339,6 +339,9 @@ function applyRinkScores(raw, warn) {
   }
 }
 
+// "[Highlights] ..." videos are a cut-down extra next to a team's full game video.
+const isHighlights = (title) => /\[highlights?\]/i.test(title || '');
+
 // Where a season's own files live: game videos, rink game center links and,
 // once the season is over, its frozen archive.
 const seasonDir = (season) => path.join(SEASONS_DIR, String(season));
@@ -404,8 +407,9 @@ function assemble(raw, warnings = []) {
         const moments = [].concat(v.moments || [])
           .filter((m) => m && Number.isInteger(m.t) && m.t >= 0 && m.t < 6 * 3600 && typeof m.label === 'string')
           .map((m) => ({ t: m.t, label: m.label.slice(0, 120) }));
-        g.videos.push({ team: canonTeam(v.team || ''), url: v.url, title: v.title || '', moments });
+        g.videos.push({ team: canonTeam(v.team || ''), url: v.url, title: v.title || '', moments, highlights: isHighlights(v.title) });
       }
+      g.videos.sort((a, b) => a.highlights - b.highlights); // full games first, so they play by default
     }
   }
 
@@ -835,6 +839,6 @@ function build(d, gameByNum, warn) {
 }
 
 module.exports = {
-  load, loadArchive, freeze, seasonDir, archiveFile, slugify, makePlayerMatcher, isYouTube, realGoals,
+  load, loadArchive, freeze, seasonDir, archiveFile, slugify, makePlayerMatcher, isYouTube, isHighlights, realGoals,
   resultFor, pointsFor, isSubAppearance, playerStats, rankTeams, playoffBrackets,
 };
